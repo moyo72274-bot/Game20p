@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>تحدي الجوائز بالسهام 🕹️</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <style>
+        body { margin: 0; background: #0d1117; color: white; font-family: 'Segoe UI', Tahoma; overflow: hidden; display: flex; flex-direction: column; align-items: center; touch-action: manipulation; }
+        #game-ui { width: 100%; display: flex; justify-content: space-around; font-size: 20px; padding: 10px; z-index: 10; }
+        canvas { background: #161b22; border-bottom: 5px solid #00d4ff; box-shadow: 0 0 20px rgba(0, 212, 255, 0.2); }
+        
+        /* تصميم أزرار التحكم */
+        .controls { display: flex; justify-content: center; gap: 40px; margin-top: 20px; width: 100%; }
+        .nav-btn { 
+            width: 80px; height: 80px; background: #21262d; border: 3px solid #00d4ff; 
+            border-radius: 50%; color: white; font-size: 30px; display: flex; 
+            align-items: center; justify-content: center; cursor: pointer;
+            user-select: none; -webkit-tap-highlight-color: transparent;
+        }
+        .nav-btn:active { background: #00d4ff; color: #161b22; transform: scale(0.9); }
+
+        .modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; color: #1a1a2e; padding: 30px; border-radius: 20px; display: none; text-align: center; width: 280px; z-index: 100; }
+        .btn { background: #00d4ff; color: #1a1a2e; border: none; padding: 12px 25px; border-radius: 8px; cursor: pointer; font-size: 18px; margin-top: 15px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="game-ui">
+    <div>النقاط: <span id="score">0</span></div>
+    <div>الحياة: <span id="lives">❤️❤️❤️</span></div>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<!-- أزرار التحكم السهام -->
+<div class="controls">
+    <div class="nav-btn" id="leftBtn">⬅️</div>
+    <div class="nav-btn" id="rightBtn">➡️</div>
+</div>
+
+<div id="winModal" class="modal">
+    <h2 id="statusTitle">🎮 انتهت اللعبة!</h2>
+    <p id="futureMsg"></p>
+    <p>جائزتك: <strong id="giftCode" style="color: #00d4ff;"></strong></p>
+    <button class="btn" onclick="location.reload()">إعادة المحاولة</button>
+</div>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+canvas.width = Math.min(window.innerWidth - 20, 400);
+canvas.height = 450;
+
+let score = 0;
+let lives = 3;
+let gameOver = false;
+let moveLeft = false;
+let moveRight = false;
+
+const player = { x: canvas.width / 2 - 40, y: canvas.height - 40, w: 80, h: 15, speed: 7 };
+const objects = [];
+const types = [
+    { char: "📱", score: 10, type: 'good' },
+    { char: "💰", score: 20, type: 'good' },
+    { char: "💣", score: 0, type: 'bad' }
+];
+
+// منطق التحكم بالأزرار
+const leftBtn = document.getElementById("leftBtn");
+const rightBtn = document.getElementById("rightBtn");
+
+// لمس الموبايل
+leftBtn.addEventListener("touchstart", (e) => { e.preventDefault(); moveLeft = true; });
+leftBtn.addEventListener("touchend", () => moveLeft = false);
+rightBtn.addEventListener("touchstart", (e) => { e.preventDefault(); moveRight = true; });
+rightBtn.addEventListener("touchend", () => moveRight = false);
+
+// ضغطة الماوس (للكمبيوتر)
+leftBtn.addEventListener("mousedown", () => moveLeft = true);
+leftBtn.addEventListener("mouseup", () => moveLeft = false);
+rightBtn.addEventListener("mousedown", () => moveRight = true);
+rightBtn.addEventListener("mouseup", () => moveRight = false);
+
+function spawnObject() {
+    if (gameOver) return;
+    const objType = types[Math.floor(Math.random() * types.length)];
+    objects.push({ x: Math.random() * (canvas.width - 40), y: -40, speed: 3 + Math.random() * 3, ...objType });
+    setTimeout(spawnObject, 900);
+}
+
+function update() {
+    if (gameOver) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // تحريك اللاعب
+    if (moveLeft && player.x > 0) player.x -= player.speed;
+    if (moveRight && player.x < canvas.width - player.w) player.x += player.speed;
+
+    // رسم اللاعب
+    ctx.fillStyle = "#00d4ff";
+    ctx.beginPath();
+    ctx.roundRect(player.x, player.y, player.w, player.h, 5);
+    ctx.fill();
+
+    for (let i = 0; i < objects.length; i++) {
+        let o = objects[i];
+        o.y += o.speed;
+        ctx.font = "30px Arial";
+        ctx.fillText(o.char, o.x, o.y);
+
+        if (o.y > player.y - 15 && o.y < player.y + 15 && o.x > player.x - 25 && o.x < player.x + player.w) {
+            if (o.type === 'good') {
+                score += o.score;
+            } else {
+                lives--;
+                document.getElementById("lives").innerText = "❤️".repeat(lives);
+                if (lives <= 0) endGame();
+            }
+            objects.splice(i, 1);
+            i--;
+        } else if (o.y > canvas.height) {
+            objects.splice(i, 1);
+            i--;
+        }
+    }
+    document.getElementById("score").innerText = score;
+    requestAnimationFrame(update);
+}
+
+function endGame() {
+    gameOver = true;
+    const modal = document.getElementById("winModal");
+    const futures = ["هتتجوز أغنى واحد في العالم!", "هتسافر دبي وتعيش في برج خليفة!", "هتلاقي شنطة فلوس تحت السرير!"];
+    document.getElementById("futureMsg").innerText = futures[Math.floor(Math.random() * futures.length)];
+    document.getElementById("giftCode").innerText = score >= 50 ? "WIN-VOUCHER-100" : "محتاج نقط أكتر!";
+    modal.style.display = "block";
+}
+
+spawnObject();
+update();
+</script>
+</body>
+</html>
